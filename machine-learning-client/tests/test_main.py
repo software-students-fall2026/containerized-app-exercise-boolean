@@ -18,9 +18,7 @@ class TestMain:
         """A barcode photo should return the correct number."""
         # Make a barcode image for this test.
         # pylint: disable=no-member
-        barcode = zxingcpp.create_barcode(
-            "3017620422003", zxingcpp.BarcodeFormat.EAN13
-        )
+        barcode = zxingcpp.create_barcode("3017620422003", zxingcpp.BarcodeFormat.EAN13)
         # pylint: enable=no-member
 
         image = Image.fromarray(barcode.to_image(scale=4))
@@ -105,7 +103,7 @@ class TestMain:
                     "brands": None,
                     "image_front_url": None,
                     "categories_tags": None,
-                }
+                },
             }
 
             actual = main.lookup_product("12345678")
@@ -118,8 +116,8 @@ class TestMain:
     def test_product_api_http_error(self):
         """An HTTP error should be passed on."""
         with patch("main.requests.get") as fake_get:
-            fake_get.return_value.raise_for_status.side_effect = (
-                requests.HTTPError("Server error")
+            fake_get.return_value.raise_for_status.side_effect = requests.HTTPError(
+                "Server error"
             )
 
             with pytest.raises(requests.HTTPError):
