@@ -248,4 +248,3 @@ class TestScanProcessing:
                         main.process_scans()
 
         fake_client.return_value.close.assert_called_once()
-        
