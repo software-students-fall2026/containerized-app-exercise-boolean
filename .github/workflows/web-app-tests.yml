@@ -32,3 +32,6 @@ jobs:
           else
             echo "No tests added yet."
           fi
+
+      - name: Build Docker image
+        run: docker build -t boolean-web-app ./web-app
