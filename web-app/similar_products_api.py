@@ -1,3 +1,4 @@
+# pylint: disable=duplicate-code
 """API routes for recommending similar grocery products."""
 
 import re
