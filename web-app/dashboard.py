@@ -1,11 +1,122 @@
 """Flask routes for the grocery price comparison dashboard"""
 
-from flask import Blueprint, render_template
+from bson import ObjectId
+from flask import Blueprint, jsonify, render_template, request
+from pymongo.errors import PyMongoError
+
+from database import connect_database, DatabaseConnectionError
 
 dashboard_bp = Blueprint("dashboard", __name__)
 
 
 @dashboard_bp.get("/dashboard")
 def dashboard():
-    """Display the grocery dashboard"""
-    return render_template("dashboard.html")
+    """Display the grocery dashboard and recent scans."""
+
+    try:
+        database = connect_database()
+        scans_collection = database["scans"]
+
+        # Get the five most recent scans.
+        recent_scans = list(
+            scans_collection.find(
+                {},
+                {"barcode_image": 0},
+            )
+            .sort("_id", -1)
+            .limit(5)
+        )
+
+    except (DatabaseConnectionError, PyMongoError):
+        recent_scans = []
+
+    return render_template(
+        "dashboard.html",
+        recent_scans=recent_scans,
+    )
+
+
+@dashboard_bp.post("/scan")
+def upload_scan():
+    """Receive a barcode image and save it for processing."""
+
+    # Get the uploaded image from the form.
+    photo = request.files.get("barcode_image")
+
+    # Make sure the user selected a file.
+    if photo is None or photo.filename == "":
+        return jsonify({"error": "Please select an image."}), 400
+
+    # Read the uploaded image as bytes.
+    image_bytes = photo.read()
+
+    if not image_bytes:
+        return jsonify({"error": "The uploaded image is empty."}), 400
+
+    try:
+        # Connect to our grocery database.
+        database = connect_database()
+        scans_collection = database["scans"]
+
+        # Save the image as a pending scan.
+        scan = {
+            "barcode_image": image_bytes,
+            "status": "pending",
+        }
+
+        result = scans_collection.insert_one(scan)
+
+        # Send the new scan ID back to the browser.
+        return (
+            jsonify(
+                {
+                    "scan_id": str(result.inserted_id),
+                    "status": "pending",
+                }
+            ),
+            202,
+        )
+
+    except (DatabaseConnectionError, PyMongoError):
+        return jsonify({"error": "Could not save the image. Please try again."}), 503
+
+
+@dashboard_bp.get("/api/scans/<scan_id>")
+def get_scan(scan_id):
+    """Return the status and results of a barcode scan."""
+
+    # Check whether the scan ID is valid.
+    if not ObjectId.is_valid(scan_id):
+        return jsonify({"error": "Invalid scan ID."}), 400
+
+    try:
+        database = connect_database()
+        scans_collection = database["scans"]
+
+        # Find the scan without returning the image bytes.
+        scan = scans_collection.find_one(
+            {"_id": ObjectId(scan_id)},
+            {"barcode_image": 0},
+        )
+
+        if scan is None:
+            return jsonify({"error": "Scan not found."}), 404
+
+        # Start with the current scan status.
+        result = {"status": scan.get("status", "pending")}
+
+        # Include product information when the scan succeeds.
+        if scan.get("status") == "completed":
+            result["barcode"] = scan.get("barcode")
+            result["product"] = scan.get("product")
+            result["offers"] = scan.get("offers", [])
+            result["offers_error"] = scan.get("offers_error")
+
+        # Return the error if barcode processing fails.
+        elif scan.get("status") == "failed":
+            result["error"] = scan.get("error", "Barcode scanning failed.")
+
+        return jsonify(result)
+
+    except (DatabaseConnectionError, PyMongoError):
+        return jsonify({"error": "Could not retrieve scan results."}), 503

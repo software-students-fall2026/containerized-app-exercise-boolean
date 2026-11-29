@@ -4,13 +4,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Grocery Price Finder</title>
+
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         body {
             font-family: Arial, sans-serif;
             background: #f4f7f5;
             margin: 0;
-            padding: 40px;
+            padding: 40px 20px;
             color: #253b2c;
         }
 
@@ -38,51 +44,392 @@
             margin-top: 0;
         }
 
+        input, button {
+            padding: 12px;
+            font-size: 15px;
+            margin-top: 10px;
+        }
+
+        button {
+            background: #2e7d32;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #256528;
+        }
+
+        button:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+
+        .message {
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
         .empty {
             color: #777;
         }
+
+        .product-image {
+            max-width: 180px;
+            max-height: 180px;
+            object-fit: contain;
+            display: block;
+            margin: 15px 0;
+        }
+
+        .offer {
+            padding: 14px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .offer a {
+            color: #2e7d32;
+            text-decoration: none;
+        }
+
+        .offer a:hover {
+            text-decoration: underline;
+        }
+
+        .scan-item {
+            padding: 12px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 20px 12px;
+            }
+
+            .card {
+                padding: 18px;
+            }
+        }
     </style>
 </head>
+
 <body>
-    <main class="container">
 
-        <header>
-            <h1>Grocery Price Finder</h1>
-            <p>Find better grocery prices with barcode scanning.</p>
-        </header>
+<main class="container">
 
-        <section class="card">
-            <h2>Scan a Product</h2>
-            <p>
-                Scan a grocery barcode to search for
-                product information and compare prices.
-            </p>
-            <p class="empty">
-                Barcode upload coming soon.
-            </p>
-        </section>
+    <!-- Page header -->
+    <header>
+        <h1>Grocery Price Finder</h1>
+        <p>
+            Find better grocery prices with barcode scanning.
+        </p>
+    </header>
 
-        <section class="card">
-            <h2>Product Details</h2>
+
+    <!-- Barcode upload section -->
+    <section class="card">
+
+        <h2>Scan a Product</h2>
+
+        <p>
+            Upload a clear photo of your grocery product's barcode.
+        </p>
+
+        <form id="scan-form">
+
+            <input
+                type="file"
+                id="barcode-image"
+                name="barcode_image"
+                accept="image/*"
+                capture="environment"
+                required
+            >
+
+            <br>
+
+            <button type="submit" id="scan-button">
+                Scan Barcode
+            </button>
+
+        </form>
+
+        <p
+            id="message"
+            class="message"
+            role="status"
+            aria-live="polite"
+        >
+            Select an image to get started.
+        </p>
+
+    </section>
+
+
+    <!-- Product details section -->
+    <section class="card">
+
+        <h2>Product Details</h2>
+
+        <div id="product-details">
             <p class="empty">
                 No product selected yet.
             </p>
-        </section>
+        </div>
 
-        <section class="card">
-            <h2>Price Comparisons</h2>
+    </section>
+
+
+    <!-- Price comparison section -->
+    <section class="card">
+
+        <h2>Price Comparisons</h2>
+
+        <div id="price-comparisons">
             <p class="empty">
                 Scan a product to see available prices.
             </p>
-        </section>
+        </div>
 
-        <section class="card">
-            <h2>Recent Scans</h2>
-            <p class="empty">
-                Your recently scanned products will appear here.
-            </p>
-        </section>
+    </section>
 
-    </main>
+
+    <!-- Recent scans section -->
+    <section class="card">
+
+        <h2>Recent Scans</h2>
+
+        <div id="recent-scans">
+
+            {% if recent_scans %}
+                {% for scan in recent_scans %}
+
+                    <div class="scan-item">
+
+                        {% if scan.status == "completed" %}
+                            <strong>
+                                {{ scan.product.name }}
+                            </strong>
+                            <p>Barcode: {{ scan.barcode }}</p>
+
+                        {% elif scan.status == "failed" %}
+                            <strong>Scan failed</strong>
+                            <p>{{ scan.error }}</p>
+
+                        {% else %}
+                            <strong>Scan pending</strong>
+                        {% endif %}
+
+                    </div>
+
+                {% endfor %}
+
+            {% else %}
+                <p class="empty">
+                    Your recently scanned products will appear here.
+                </p>
+            {% endif %}
+
+        </div>
+
+    </section>
+
+</main>
+
+
+<script>
+
+    // Get the elements we need from the page.
+    const form = document.getElementById("scan-form");
+    const fileInput = document.getElementById("barcode-image");
+    const scanButton = document.getElementById("scan-button");
+    const message = document.getElementById("message");
+
+    const productDetails = document.getElementById("product-details");
+    const priceComparisons = document.getElementById("price-comparisons");
+
+
+    // Helper function to safely display text on the page.
+    function addTextElement(parent, tag, text) {
+
+        const element = document.createElement(tag);
+        element.textContent = text;
+
+        parent.appendChild(element);
+
+        return element;
+    }
+
+
+    // Handle the barcode image upload.
+    form.addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        if (!fileInput.files.length) {
+            message.textContent = "Please select an image first.";
+            return;
+        }
+
+        const formData = new FormData();
+
+        formData.append("barcode_image", fileInput.files[0]);
+
+        scanButton.disabled = true;
+        message.textContent = "Uploading barcode image...";
+
+        try {
+
+            // Send the image to the Flask upload endpoint.
+            const response = await fetch("/scan", {
+                method: "POST",
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Image upload failed.");
+            }
+
+            message.textContent = "Image uploaded! Processing barcode...";
+
+            // Wait for the barcode worker to finish.
+            await checkScanStatus(data.scan_id);
+
+        } catch (error) {
+
+            message.textContent = error.message;
+
+        } finally {
+
+            scanButton.disabled = false;
+
+        }
+
+    });
+
+
+    // Check the scan status until processing is complete.
+    async function checkScanStatus(scanId) {
+
+        for (let attempt = 0; attempt < 60; attempt++) {
+
+            // Wait two seconds before checking again.
+            await new Promise(resolve => setTimeout(resolve, 2000));
+
+            const response = await fetch(`/api/scans/${scanId}`);
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Could not retrieve scan.");
+            }
+
+            if (data.status === "completed") {
+
+                message.textContent = "Product found successfully!";
+
+                displayProduct(data);
+
+                return;
+
+            }
+
+            if (data.status === "failed") {
+
+                throw new Error(data.error || "Barcode scanning failed.");
+
+            }
+
+            message.textContent = "Processing barcode... Please wait.";
+
+        }
+
+        throw new Error("Scanning timed out. Please try again.");
+
+    }
+
+
+    // Display the product information.
+    function displayProduct(data) {
+
+        const product = data.product;
+
+        productDetails.replaceChildren();
+
+        addTextElement(productDetails, "h3", product.name);
+
+        addTextElement(
+            productDetails,
+            "p",
+            `Brand: ${product.brand || "Unknown"}`
+        );
+
+        addTextElement(
+            productDetails,
+            "p",
+            `Barcode: ${data.barcode}`
+        );
+
+        // Display the product image if one is available.
+        if (product.image_url) {
+
+            const image = document.createElement("img");
+
+            image.src = product.image_url;
+            image.alt = product.name;
+            image.className = "product-image";
+
+            productDetails.appendChild(image);
+
+        }
+
+        // Display the available store offers.
+        priceComparisons.replaceChildren();
+
+        if (data.offers && data.offers.length > 0) {
+
+            data.offers.forEach(function(offer) {
+
+                const item = document.createElement("div");
+                item.className = "offer";
+
+                addTextElement(item, "strong", offer.store);
+
+                addTextElement(
+                    item,
+                    "p",
+                    `$${Number(offer.price).toFixed(2)}`
+                );
+
+                const link = document.createElement("a");
+
+                link.href = offer.link;
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                link.textContent = "View offer";
+
+                item.appendChild(link);
+
+                priceComparisons.appendChild(item);
+
+            });
+
+        } else {
+
+            addTextElement(
+                priceComparisons,
+                "p",
+                data.offers_error || "No online offers were found."
+            );
+
+        }
+
+    }
+
+</script>
+
 </body>
 </html>
