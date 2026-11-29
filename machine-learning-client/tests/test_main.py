@@ -1,6 +1,7 @@
 """Tests for reading barcodes and looking up products."""
 
 import io
+import time
 from unittest.mock import Mock, patch
 
 import pytest
@@ -79,6 +80,47 @@ class TestMain:
         assert actual["image_url"] == "https://example.com/image.jpg"
         assert actual["categories"] == ["en:spreads"]
 
+    def test_upc_product_and_stores(self):
+        """Get the product picture and store prices from a barcode."""
+        now = int(time.time())
+        with patch("main.requests.get") as fake:
+            fake.return_value.status_code = 200
+            fake.return_value.json.return_value = {
+                "items": [
+                    {
+                        "title": "Hershey's Affogato Bars",
+                        "brand": "Hershey's",
+                        "images": ["https://example.com/hershey.jpg"],
+                        "offers": [
+                            {
+                                "merchant": "Walgreens",
+                                "price": 7.99,
+                                "link": "https://example.com/walgreens",
+                                "updated_t": now,
+                            },
+                            {
+                                "merchant": "Target",
+                                "price": 5.99,
+                                "link": "https://example.com/target",
+                                "updated_t": now,
+                            },
+                        ],
+                    }
+                ]
+            }
+
+            product, stores = main.lookup_upc_product("0034000468393")
+
+        assert product["name"] == "Hershey's Affogato Bars"
+        assert product["image_url"] == "https://example.com/hershey.jpg"
+        assert stores[0]["store"] == "Target"
+        assert stores[0]["price"] == 5.99
+        assert stores[0]["link"] == "https://example.com/target"
+        assert stores[1]["store"] == "Walgreens"
+        assert stores[0]["link"] == "https://example.com/target"
+        assert stores[0]["updated_t"] == now
+        assert stores[1]["store"] == "Walgreens"
+
     def test_product_not_found(self):
         """An unknown barcode should give an error."""
         with patch("main.requests.get") as fake_get:
@@ -122,6 +164,71 @@ class TestMain:
 
             with pytest.raises(requests.HTTPError):
                 main.lookup_product("12345678")
+
+    def test_find_stores_with_serpapi(self):
+        """Find a store when UPCitemdb has no prices."""
+        shopping = Mock()
+        shopping.json.return_value = {
+            "shopping_results": [{"title": "Example Milk", "product_id": "123"}]
+        }
+
+        product_page = Mock()
+        product_page.json.return_value = {
+            "product_results": {
+                "stores": [
+                    {
+                        "name": "Grocery Store",
+                        "extracted_price": 3.49,
+                        "link": "https://example.com/milk",
+                    }
+                ]
+            }
+        }
+
+        with patch("main.os.getenv", return_value="test-key"):
+            with patch("main.requests.get", side_effect=[shopping, product_page]):
+                stores = main.lookup_offers({"name": "Milk", "brand": "Example"})
+
+        assert stores == [
+            {
+                "store": "Grocery Store",
+                "price": 3.49,
+                "link": "https://example.com/milk",
+            }
+        ]
+
+    def test_ignores_old_and_zero_prices(self):
+        """Do not show old listings or a price of zero."""
+        old = int(time.time()) - (40 * 24 * 60 * 60)
+
+        with patch("main.requests.get") as fake:
+            fake.return_value.status_code = 200
+            fake.return_value.json.return_value = {
+                "items": [
+                    {
+                        "title": "Pasta Sauce",
+                        "offers": [
+                            {
+                                "merchant": "Old Store",
+                                "price": 8.32,
+                                "link": "https://example.com/old",
+                                "updated_t": old,
+                            },
+                            {
+                                "merchant": "Free Store",
+                                "price": 0,
+                                "link": "https://example.com/free",
+                                "updated_t": int(time.time()),
+                            },
+                        ],
+                    }
+                ]
+            }
+
+            product, stores = main.lookup_upc_product("123456789012")
+
+        assert product["name"] == "Pasta Sauce"
+        assert stores == []
 
 
 class TestScanProcessing:
@@ -173,7 +280,8 @@ class TestScanProcessing:
                 return_value={"name": "Milk"},
             ):
                 with patch("main.lookup_offers", return_value=[]):
-                    main.process_one_scan(collection)
+                    with patch("main.lookup_upc_product", return_value=None):
+                        main.process_one_scan(collection)
 
         collection.update_one.assert_called_once_with(
             {"_id": 2},
@@ -222,11 +330,12 @@ class TestScanProcessing:
         }
 
         with patch("main.read_barcode", return_value="12345678"):
-            with patch(
-                "main.lookup_product",
-                side_effect=requests.ConnectionError("Connection failed"),
-            ):
-                main.process_one_scan(collection)
+            with patch("main.lookup_upc_product", return_value=None):
+                with patch(
+                    "main.lookup_product",
+                    side_effect=requests.ConnectionError("Connection failed"),
+                ):
+                    main.process_one_scan(collection)
 
         collection.update_one.assert_called_once_with(
             {"_id": 4},
@@ -251,3 +360,64 @@ class TestScanProcessing:
                         main.process_scans()
 
         fake_client.return_value.close.assert_called_once()
+
+    def test_scan_with_upc_stores(self):
+        """Save the product and stores found by its barcode."""
+        collection = Mock()
+        collection.find_one.return_value = {
+            "_id": 5,
+            "barcode_image": b"photo",
+        }
+
+        product = {"name": "Hershey's Affogato Bars"}
+        stores = [
+            {
+                "store": "Target",
+                "price": 5.99,
+                "link": "https://example.com/target",
+            }
+        ]
+
+        with patch("main.read_barcode", return_value="0034000468393"):
+            with patch("main.lookup_upc_product", return_value=(product, stores)):
+                main.process_one_scan(collection)
+
+        collection.update_one.assert_called_once_with(
+            {"_id": 5},
+            {
+                "$set": {
+                    "status": "completed",
+                    "barcode": "0034000468393",
+                    "product": product,
+                    "offers": stores,
+                }
+            },
+        )
+
+    def test_upc_product_without_recent_stores(self):
+        """Save no prices when the product has no recent stores."""
+        collection = Mock()
+        collection.find_one.return_value = {
+            "_id": 6,
+            "status": "pending",
+            "barcode_image": b"photo",
+        }
+        product = {"name": "Pasta Sauce"}
+
+        with patch("main.read_barcode", return_value="123456789012"):
+            with patch("main.lookup_upc_product", return_value=(product, [])):
+                with patch("main.lookup_offers") as fake:
+                    main.process_one_scan(collection)
+
+        fake.assert_not_called()
+        collection.update_one.assert_called_once_with(
+            {"_id": 6},
+            {
+                "$set": {
+                    "status": "completed",
+                    "barcode": "123456789012",
+                    "product": product,
+                    "offers": [],
+                }
+            },
+        )

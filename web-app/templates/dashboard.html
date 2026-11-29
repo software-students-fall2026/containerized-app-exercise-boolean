@@ -103,6 +103,12 @@
             border-bottom: 1px solid #eee;
         }
 
+        .offer-price {
+            color: #b42318;
+            font-size: 26px;
+            font-weight: bold;
+        }
+
         @media (max-width: 600px) {
             body {
                 padding: 20px 12px;
@@ -398,18 +404,36 @@
 
                 addTextElement(item, "strong", offer.store);
 
-                addTextElement(
+                if (product.image_url) {
+                    const image = document.createElement("img");
+                     image.src = product.image_url;
+                     image.alt = product.name;
+                     image.className = "product-image";
+                     item.appendChild(image);
+                    }
+
+                const price = addTextElement(
                     item,
                     "p",
                     `$${Number(offer.price).toFixed(2)}`
                 );
+                price.className = "offer-price";
+
+                if (offer.updated_t) {
+                    const updated = new Date(offer.updated_t * 1000);
+                     addTextElement(
+                        item,
+                        "p",
+                        `Listing updated: ${updated.toLocaleDateString()}`
+                    );
+                }
 
                 const link = document.createElement("a");
 
                 link.href = offer.link;
                 link.target = "_blank";
                 link.rel = "noopener noreferrer";
-                link.textContent = "View offer";
+                link.textContent = "Check current price";
 
                 item.appendChild(link);
 
@@ -422,7 +446,7 @@
             addTextElement(
                 priceComparisons,
                 "p",
-                data.offers_error || "No online offers were found."
+                data.offers_error || "No recent online prices were found for this product."
             );
 
         }

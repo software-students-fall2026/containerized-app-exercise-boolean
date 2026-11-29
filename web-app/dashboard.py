@@ -12,7 +12,7 @@ dashboard_bp = Blueprint("dashboard", __name__)
 @dashboard_bp.get("/dashboard")
 def dashboard():
     """Display the grocery dashboard and recent scans."""
-
+    database = None
     try:
         database = connect_database()
         scans_collection = database["scans"]
@@ -29,6 +29,9 @@ def dashboard():
 
     except (DatabaseConnectionError, PyMongoError):
         recent_scans = []
+    finally:
+        if database is not None:
+            database.client.close()
 
     return render_template(
         "dashboard.html",
@@ -53,6 +56,7 @@ def upload_scan():
     if not image_bytes:
         return jsonify({"error": "The uploaded image is empty."}), 400
 
+    database = None
     try:
         # Connect to our grocery database.
         database = connect_database()
@@ -80,6 +84,10 @@ def upload_scan():
     except (DatabaseConnectionError, PyMongoError):
         return jsonify({"error": "Could not save the image. Please try again."}), 503
 
+    finally:
+        if database is not None:
+            database.client.close()
+
 
 @dashboard_bp.get("/api/scans/<scan_id>")
 def get_scan(scan_id):
@@ -89,6 +97,7 @@ def get_scan(scan_id):
     if not ObjectId.is_valid(scan_id):
         return jsonify({"error": "Invalid scan ID."}), 400
 
+    database = None
     try:
         database = connect_database()
         scans_collection = database["scans"]
@@ -120,3 +129,7 @@ def get_scan(scan_id):
 
     except (DatabaseConnectionError, PyMongoError):
         return jsonify({"error": "Could not retrieve scan results."}), 503
+
+    finally:
+        if database is not None:
+            database.client.close()

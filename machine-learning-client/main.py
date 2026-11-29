@@ -10,6 +10,7 @@ from pymongo import MongoClient
 
 PRODUCT_URL = "https://world.openfoodfacts.org/api/v2/product/{}.json"
 SERPAPI_URL = "https://serpapi.com/search.json"
+UPC_URL = "https://api.upcitemdb.com/prod/trial/lookup"
 USER_AGENT = (
     "Boolean/1.0 "
     "(https://github.com/software-students-fall2026/containerized-app-exercise-boolean)"
@@ -57,6 +58,57 @@ def lookup_product(barcode):
         "image_url": product.get("image_front_url") or "",
         "categories": product.get("categories_tags") or [],
     }
+
+
+def lookup_upc_product(barcode):
+    """Get a product and its stores from the barcode."""
+    try:
+        response = requests.get(
+            UPC_URL,
+            params={"upc": barcode},
+            timeout=10,
+        )
+        if response.status_code != 200:
+            return None
+
+        items = response.json().get("items", [])
+    except (requests.RequestException, ValueError):
+        return None
+
+    if not items:
+        return None
+
+    item = items[0]
+
+    picture = ""
+    if item.get("images"):
+        picture = item["images"][0]
+
+    product = {
+        "barcode": barcode,
+        "name": item.get("title") or "Unnamed product",
+        "brand": item.get("brand") or "",
+        "image_url": picture,
+        "categories": [],
+    }
+
+    stores = []
+    cutoff = time.time() - (30 * 24 * 60 * 60)
+    for offer in item.get("offers") or []:
+        if not offer.get("updated_t") or offer["updated_t"] < cutoff:
+            continue
+        if offer.get("price") is not None and offer["price"] > 0 and offer.get("link"):
+            stores.append(
+                {
+                    "store": offer.get("merchant") or "Online store",
+                    "price": offer["price"],
+                    "link": offer["link"],
+                    "updated_t": offer.get("updated_t"),
+                }
+            )
+
+    stores.sort(key=lambda store: store["price"])
+    return product, stores[:5]
 
 
 def lookup_offers(product):
@@ -155,11 +207,21 @@ def process_one_scan(collection):
             raise ValueError("No barcode photo was uploaded.")
 
         barcode = read_barcode(photo)
-        product = lookup_product(barcode)
+
+        upc_result = lookup_upc_product(barcode)
+        if upc_result:
+            product, stores = upc_result
+        else:
+            product = lookup_product(barcode)
+            stores = None
+
         result = {"status": "completed", "barcode": barcode, "product": product}
 
         try:
-            result["offers"] = lookup_offers(product)
+            if stores is not None:
+                result["offers"] = stores
+            else:
+                result["offers"] = lookup_offers(product)
         except (ValueError, requests.RequestException):
             result["offers"] = []
             result["offers_error"] = "Online prices are unavailable."
