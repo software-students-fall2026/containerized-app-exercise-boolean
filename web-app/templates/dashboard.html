@@ -216,9 +216,9 @@
 
                         {% if scan.status == "completed" %}
                             <strong>
-                                {{ scan.product.name }}
+                                {{ (scan.get("product") or {}).get("name", "Unknown product") }}
                             </strong>
-                            <p>Barcode: {{ scan.barcode }}</p>
+                        <p>Barcode: {{ scan.get("barcode", "Unknown") }}</p>
 
                         {% elif scan.status == "failed" %}
                             <strong>Scan failed</strong>
