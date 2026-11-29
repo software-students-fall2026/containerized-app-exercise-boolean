@@ -22,7 +22,9 @@ def dashboard():
             scans_collection.find(
                 {},
                 {"barcode_image": 0},
-            ).sort("_id", -1).limit(5)
+            )
+            .sort("_id", -1)
+            .limit(5)
         )
 
     except (DatabaseConnectionError, PyMongoError):
@@ -65,15 +67,18 @@ def upload_scan():
         result = scans_collection.insert_one(scan)
 
         # Send the new scan ID back to the browser.
-        return jsonify({
-            "scan_id": str(result.inserted_id),
-            "status": "pending",
-        }), 202
+        return (
+            jsonify(
+                {
+                    "scan_id": str(result.inserted_id),
+                    "status": "pending",
+                }
+            ),
+            202,
+        )
 
     except (DatabaseConnectionError, PyMongoError):
-        return jsonify({
-            "error": "Could not save the image. Please try again."
-        }), 503
+        return jsonify({"error": "Could not save the image. Please try again."}), 503
 
 
 @dashboard_bp.get("/api/scans/<scan_id>")
@@ -98,9 +103,7 @@ def get_scan(scan_id):
             return jsonify({"error": "Scan not found."}), 404
 
         # Start with the current scan status.
-        result = {
-            "status": scan.get("status", "pending")
-        }
+        result = {"status": scan.get("status", "pending")}
 
         # Include product information when the scan succeeds.
         if scan.get("status") == "completed":
@@ -116,7 +119,4 @@ def get_scan(scan_id):
         return jsonify(result)
 
     except (DatabaseConnectionError, PyMongoError):
-        return jsonify({
-            "error": "Could not retrieve scan results."
-        }), 503
-
+        return jsonify({"error": "Could not retrieve scan results."}), 503
