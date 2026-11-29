@@ -158,3 +158,47 @@ def test_scan_not_found(client):
         response = client.get(f"/api/scans/{scan_id}")
 
     assert response.status_code == 404
+
+
+def test_dashboard_shows_pending_scan(client):
+    """Display pending scans in the recent scans section."""
+    with patch("dashboard.connect_database") as fake:
+        fake.return_value[
+            "scans"
+        ].find.return_value.sort.return_value.limit.return_value = [
+            {"status": "pending"}
+        ]
+
+        response = client.get("/dashboard")
+
+    assert response.status_code == 200
+    assert b"Scan pending" in response.data
+
+
+def test_dashboard_shows_failed_scan(client):
+    """Display failed scans and their error messages."""
+    with patch("dashboard.connect_database") as fake:
+        fake.return_value[
+            "scans"
+        ].find.return_value.sort.return_value.limit.return_value = [
+            {"status": "failed", "error": "Barcode not found"}
+        ]
+
+        response = client.get("/dashboard")
+
+    assert response.status_code == 200
+    assert b"Scan failed" in response.data
+    assert b"Barcode not found" in response.data
+
+
+def test_dashboard_shows_empty_recent_scans(client):
+    """Display an empty-state message when no scans exist."""
+    with patch("dashboard.connect_database") as fake:
+        fake.return_value[
+            "scans"
+        ].find.return_value.sort.return_value.limit.return_value = []
+
+        response = client.get("/dashboard")
+
+    assert response.status_code == 200
+    assert b"Your recently scanned products will appear here." in response.data
