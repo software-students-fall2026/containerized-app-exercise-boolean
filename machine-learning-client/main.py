@@ -1,8 +1,10 @@
 """Read a barcode photo and find its product."""
 
 import io
+import math
 import os
 import time
+from urllib.parse import urljoin, urlparse
 import requests
 import zxingcpp
 from PIL import Image
@@ -111,17 +113,8 @@ def lookup_upc_product(barcode):
     return product, stores[:5]
 
 
-def lookup_offers(product):
-    """Find online stores selling the product."""
-    api_key = os.getenv("SERPAPI_KEY")
-
-    if not api_key:
-        raise ValueError("SerpApi key is missing.")
-
-    # Build a search query using the product name and brand
-    query = f'{product.get("brand", "")} {product["name"]}'.strip()
-
-    # Search Google Shopping through SerpApi
+def find_shopping_product(query, name, api_key):
+    """Find a matching product without accepting unrelated search results."""
     response = requests.get(
         SERPAPI_URL,
         params={
@@ -139,14 +132,27 @@ def lookup_offers(product):
     if data.get("error"):
         raise ValueError(data["error"])
 
-    # Find the matching product
-    product_id = None
-
     for item in data.get("shopping_results", []):
-        if product["name"].lower() in item.get("title", "").lower():
-            product_id = item.get("product_id")
-            if product_id:
-                break
+        if name.casefold() in item.get("title", "").casefold():
+            if item.get("product_id"):
+                return item["product_id"]
+    return None
+
+
+def lookup_offers(product):
+    """Find online stores selling the product."""
+    api_key = os.getenv("SERPAPI_KEY")
+    if not api_key:
+        raise ValueError("SerpApi key is missing.")
+
+    name = product["name"].strip()
+    if not name:
+        return []
+    query = f'{product.get("brand", "")} {name}'.strip()
+    product_id = find_shopping_product(query, name, api_key)
+    # Brand lists can overconstrain searches (e.g. "Ferrero, Nutella Nutella").
+    if not product_id and query.casefold() != name.casefold():
+        product_id = find_shopping_product(name, name, api_key)
 
     # No matching product found
     if not product_id:
@@ -175,9 +181,16 @@ def lookup_offers(product):
 
     for store in data.get("product_results", {}).get("stores", []):
         price = store.get("extracted_price")
-        link = store.get("link")
-
-        if price is not None and link:
+        link = urljoin("https://www.google.com/", store.get("link") or "")
+        if not store.get("link") or urlparse(link).scheme not in ("http", "https"):
+            continue
+        if (
+            isinstance(price, (int, float))
+            and not isinstance(price, bool)
+            and math.isfinite(price)
+            and price > 0
+            and urlparse(link).hostname
+        ):
             offers.append(
                 {
                     "store": store.get("name") or "Online store",
@@ -218,7 +231,7 @@ def process_one_scan(collection):
         result = {"status": "completed", "barcode": barcode, "product": product}
 
         try:
-            if stores is not None:
+            if stores:
                 result["offers"] = stores
             else:
                 result["offers"] = lookup_offers(product)
