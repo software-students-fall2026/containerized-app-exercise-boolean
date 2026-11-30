@@ -1,3 +1,4 @@
+[![Lint](https://github.com/software-students-fall2026/containerized-app-exercise-boolean/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/software-students-fall2026/containerized-app-exercise-boolean/actions/workflows/lint.yml)
 [![ML client tests](https://github.com/software-students-fall2026/containerized-app-exercise-boolean/actions/workflows/ml-client-tests.yml/badge.svg?branch=main)](https://github.com/software-students-fall2026/containerized-app-exercise-boolean/actions/workflows/ml-client-tests.yml)
 [![Web app tests](https://github.com/software-students-fall2026/containerized-app-exercise-boolean/actions/workflows/web-app-tests.yml/badge.svg?branch=main)](https://github.com/software-students-fall2026/containerized-app-exercise-boolean/actions/workflows/web-app-tests.yml)
 
@@ -40,11 +41,11 @@ The application uses three Docker containers: a Flask web application, a Python 
 
 4. Open the [Flask dashboard](http://localhost:5001/dashboard) on the computer running Docker.
 
-5. Choose a photo of the product barcode, optionally enter the price you see in the store, and click **Scan Barcode**.
+5. Choose a photo of the product barcode, optionally enter the price you see in the store, and click on Scan Barcode.
 
 The machine learning client processes the uploaded barcode image, retrieves product information and available store offers, and saves the results in MongoDB. The dashboard retrieves and displays these results. If you entered a price and online offers are available, the dashboard compares your price with the lowest online offer.
 
-Press `Ctrl+C` in the terminal where the app is running. To remove the stopped containers, run this command from the repository root. Your saved scans stay in the MongoDB volume.
+To stop the containers, Press `Ctrl+C` in the terminal where the app is running. To remove the stopped containers, run the following command from the repository root:
 
 ```bash
 docker compose down
@@ -52,15 +53,10 @@ docker compose down
 
 ## Technologies Used
 
-The web application is built using the Python Flask framework.
-
-- **Python Flask:** Handles the web application's backend, including barcode image uploads, database communication, and retrieving scan results.
-- **HTML:** Provides the structure of the dashboard, including upload forms and product information.
-- **CSS:** Styles the dashboard and makes the interface easier to use.
-- **JavaScript:** Handles interactive features, such as submitting barcode images and displaying scan results without reloading the page.
-- **MongoDB:** Stores barcode scans and their results.
-
-Flask is the main web framework. HTML, CSS, and JavaScript are used only for the frontend interface and do not replace the Python Flask backend.
+- **Web app:** Flask handles barcode uploads and serves scan results. The dashboard uses HTML, CSS, and JavaScript to submit scans and display results without reloading the page.
+- **Machine learning client:** The Python client uses Pillow to open uploaded photos and ZXing-C++ to decode barcodes. It looks up products with UPCitemdb and falls back to Open Food Facts for product details. If no usable store offers are found, it can use SerpApi when an API key is configured.
+- **Database:** MongoDB stores scan photos and results. The web app and machine learning client both connect to it using PyMongo.
+- **Container setup:** Docker Compose starts the web app, machine learning client, and MongoDB together.
 
 ## Docker Containers
 
