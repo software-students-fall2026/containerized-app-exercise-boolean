@@ -156,6 +156,11 @@
 
             <br>
 
+            <label for="in-store-price">Your in-store price (USD, optional)</label>
+            <input type="number" id="in-store-price" name="in_store_price"
+                   min="0.01" max="9999999.99" step="0.01" placeholder="6.99">
+            <br>
+
             <button type="submit" id="scan-button">
                 Scan Barcode
             </button>
@@ -193,6 +198,7 @@
 
         <h2>Price Comparisons</h2>
 
+        <p id="savings-summary" role="status" aria-live="polite"></p>
         <div id="price-comparisons">
             <p class="empty">
                 Scan a product to see available prices.
@@ -283,6 +289,11 @@
 
         formData.append("barcode_image", fileInput.files[0]);
 
+        formData.append("in_store_price", document.getElementById("in-store-price").value);
+        productDetails.replaceChildren();
+        priceComparisons.replaceChildren();
+        document.getElementById("savings-summary").textContent = "";
+
         scanButton.disabled = true;
         message.textContent = "Uploading barcode image...";
 
@@ -358,10 +369,40 @@
     }
 
 
+    // Compare only listed item prices; shipping and taxes may change the total.
+    function displaySavings(data) {
+        const summary = document.getElementById("savings-summary");
+        summary.textContent = "";
+        if (data.in_store_price_cents == null) return;
+
+        const money = cents => new Intl.NumberFormat("en-US", {
+            style: "currency", currency: "USD"
+        }).format(cents / 100);
+        const entered = `Your in-store price: ${money(data.in_store_price_cents)}. `;
+        const comparison = data.price_comparison;
+        if (!comparison) {
+            summary.textContent = entered + "No available prices to compare.";
+            return;
+        }
+        const difference = comparison.difference_cents;
+        let result;
+        if (difference > 0) {
+            result = `${money(difference)} less than your in-store price.`;
+        } else if (difference < 0) {
+            result = `Your in-store price is ${money(-difference)} lower.`;
+        } else {
+            result = "Your in-store price matches the lowest listed price.";
+        }
+        summary.textContent = entered +
+            `Lowest listed price: ${money(comparison.lowest_price_cents)}. ` +
+            result + " Listed prices exclude shipping and taxes; check the store for current pricing.";
+    }
+
     // Display the product information.
     function displayProduct(data) {
 
         const product = data.product;
+        displaySavings(data);
 
         productDetails.replaceChildren();
 
