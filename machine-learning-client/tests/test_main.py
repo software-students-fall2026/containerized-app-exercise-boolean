@@ -395,7 +395,7 @@ class TestScanProcessing:
         )
 
     def test_upc_product_without_recent_stores(self):
-        """Save no prices when the product has no recent stores."""
+        """Fall back to live prices when the product has no recent stores."""
         collection = Mock()
         collection.find_one.return_value = {
             "_id": 6,
@@ -406,10 +406,10 @@ class TestScanProcessing:
 
         with patch("main.read_barcode", return_value="123456789012"):
             with patch("main.lookup_upc_product", return_value=(product, [])):
-                with patch("main.lookup_offers") as fake:
+                with patch("main.lookup_offers", return_value=[]) as fake:
                     main.process_one_scan(collection)
 
-        fake.assert_not_called()
+        fake.assert_called_once_with(product)
         collection.update_one.assert_called_once_with(
             {"_id": 6},
             {
@@ -421,3 +421,72 @@ class TestScanProcessing:
                 }
             },
         )
+
+
+@pytest.mark.parametrize(
+    "link, expected",
+    [
+        ("/goto?url=abc", "https://www.google.com/goto?url=abc"),
+        ("https://shop.example/item", "https://shop.example/item"),
+        ("javascript:alert(1)", None),
+        ("", None),
+    ],
+)
+def test_store_links(link, expected, monkeypatch):
+    """Normalize Google redirects and reject missing or unsafe links."""
+    monkeypatch.setenv("SERPAPI_KEY", "test-key")
+    monkeypatch.setattr(main, "find_shopping_product", lambda *args: "123")
+    response = Mock()
+    response.json.return_value = {
+        "product_results": {
+            "stores": [{"name": "Store", "extracted_price": 3.49, "link": link}]
+        }
+    }
+    monkeypatch.setattr(main.requests, "get", Mock(return_value=response))
+    offers = main.lookup_offers({"name": "Milk"})
+    assert [offer["link"] for offer in offers] == ([expected] if expected else [])
+
+
+def test_retry_name_without_brand(monkeypatch):
+    """Retry a simpler query while still rejecting unrelated products."""
+    monkeypatch.setenv("SERPAPI_KEY", "test-key")
+    responses = []
+    for data in [
+        {"shopping_results": [{"title": "Peanut butter", "product_id": "wrong"}]},
+        {"shopping_results": [{"title": "Nutella Spread", "product_id": "correct"}]},
+        {
+            "product_results": {
+                "stores": [
+                    {
+                        "name": "Store",
+                        "extracted_price": 4.99,
+                        "link": "https://shop.example",
+                    }
+                ]
+            }
+        },
+    ]:
+        response = Mock()
+        response.json.return_value = data
+        responses.append(response)
+    fake = Mock(side_effect=responses)
+    monkeypatch.setattr(main.requests, "get", fake)
+    assert (
+        main.lookup_offers({"name": "Nutella", "brand": "Ferrero, Nutella"})[0]["price"]
+        == 4.99
+    )
+    assert fake.call_args_list[1].kwargs["params"]["q"] == "Nutella"
+    assert fake.call_args_list[2].kwargs["params"]["product_id"] == "correct"
+
+
+def test_unrelated_products_are_not_offers(monkeypatch):
+    """Never compare the scanned product against an unrelated cheap item."""
+    monkeypatch.setenv("SERPAPI_KEY", "test-key")
+    response = Mock()
+    response.json.return_value = {
+        "shopping_results": [{"title": "Peanut butter", "product_id": "wrong"}]
+    }
+    fake = Mock(return_value=response)
+    monkeypatch.setattr(main.requests, "get", fake)
+    assert not main.lookup_offers({"name": "Nutella", "brand": "Ferrero"})
+    assert fake.call_count == 2
