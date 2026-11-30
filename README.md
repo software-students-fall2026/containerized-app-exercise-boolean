@@ -118,7 +118,7 @@ From the repository root, run the web app tests:
 ```bash
 cd web-app
 pipenv sync --dev
-pipenv run pytest tests/ -v
+pipenv run python -m pytest tests/ -v
 ```
 
 From `web-app`, switch to the machine learning client and run its tests.
@@ -126,7 +126,7 @@ From `web-app`, switch to the machine learning client and run its tests.
 ```bash
 cd ../machine-learning-client
 pipenv sync --dev
-pipenv run pytest tests/ -v
+pipenv run python -m pytest tests/ -v
 ```
 
 Both Python subsystems use Black for formatting and Pylint for linting. GitHub Actions runs automated testing and code-quality checks.
