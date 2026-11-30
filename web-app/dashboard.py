@@ -6,6 +6,8 @@ from pymongo.errors import PyMongoError
 
 from database import connect_database, DatabaseConnectionError
 
+from price_comparison import parse_price_cents, compare_prices
+
 dashboard_bp = Blueprint("dashboard", __name__)
 
 
@@ -56,6 +58,11 @@ def upload_scan():
     if not image_bytes:
         return jsonify({"error": "The uploaded image is empty."}), 400
 
+    try:
+        in_store_price_cents = parse_price_cents(request.form.get("in_store_price"))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
     database = None
     try:
         # Connect to our grocery database.
@@ -67,6 +74,9 @@ def upload_scan():
             "barcode_image": image_bytes,
             "status": "pending",
         }
+
+        if in_store_price_cents is not None:
+            scan["in_store_price_cents"] = in_store_price_cents
 
         result = scans_collection.insert_one(scan)
 
@@ -120,6 +130,10 @@ def get_scan(scan_id):
             result["product"] = scan.get("product")
             result["offers"] = scan.get("offers", [])
             result["offers_error"] = scan.get("offers_error")
+            result["in_store_price_cents"] = scan.get("in_store_price_cents")
+            result["price_comparison"] = compare_prices(
+                result["in_store_price_cents"], result["offers"]
+            )
 
         # Return the error if barcode processing fails.
         elif scan.get("status") == "failed":
