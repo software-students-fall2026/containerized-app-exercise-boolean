@@ -54,6 +54,18 @@ To stop the application, press Ctrl+C. To stop containers started in detached mo
 docker compose down
 ```
 
+## Technologies Used
+
+The web application is built using the Python Flask framework.
+
+- **Python Flask:** Handles the web application's backend, including barcode image uploads, database communication, and retrieving scan results.
+- **HTML:** Provides the structure of the dashboard, including upload forms and product information.
+- **CSS:** Styles the dashboard and makes the interface easier to use.
+- **JavaScript:** Handles interactive features, such as submitting barcode images and displaying scan results without reloading the page.
+- **MongoDB:** Stores barcode scans and their results.
+
+Flask is the main web framework. HTML, CSS, and JavaScript are used only for the frontend interface and do not replace the Python Flask backend.
+
 ## Docker Containers
 
 The application uses three services configured in `compose.yaml`:
