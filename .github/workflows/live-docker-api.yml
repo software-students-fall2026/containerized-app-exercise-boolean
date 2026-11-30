@@ -1,0 +1,178 @@
+name: Live Docker API verification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'web-app/**'
+      - 'machine-learning-client/**'
+      - 'compose.yaml'
+      - '.github/workflows/live-docker-api.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: boolean-live-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - name: Install HTTP test dependencies
+        run: python -m pip install requests pymongo pillow python-barcode
+      - name: Build all Docker images and start Flask and MongoDB
+        run: |
+          docker compose build
+          docker compose up -d --wait mongodb web-app
+      - name: Verify live HTTP API and MongoDB persistence with controlled prices
+        run: |
+          python - <<'PY'
+          import io
+          import time
+          from bson import ObjectId
+          from PIL import Image
+          from pymongo import MongoClient
+          import requests
+
+          base = 'http://127.0.0.1:5001'
+          mongo = MongoClient('mongodb://127.0.0.1:27017/', serverSelectionTimeoutMS=5000)
+          scans = mongo.boolean_barcode.scans
+          image = io.BytesIO()
+          Image.new('RGB', (300, 150), 'white').save(image, format='PNG')
+          image = image.getvalue()
+          for attempt in range(30):
+              try:
+                  response = requests.get(base + '/dashboard', timeout=5)
+                  if response.status_code == 200:
+                      break
+              except requests.RequestException:
+                  pass
+              time.sleep(1)
+          else:
+              raise AssertionError('Flask did not become ready')
+          assert 'Your in-store price' in response.text
+          print('PASS: live dashboard HTTP 200 and price field present', flush=True)
+
+          def upload(price=None):
+              fields = {} if price is None else {'in_store_price': price}
+              return requests.post(base + '/scan', data=fields,
+                  files={'barcode_image': ('blank.png', image, 'image/png')}, timeout=10)
+
+          for value in ['-1', '0', '1.001', 'NaN', 'Infinity', 'abc', '10000000']:
+              before = scans.count_documents({})
+              response = upload(value)
+              assert response.status_code == 400, (value, response.text)
+              assert scans.count_documents({}) == before
+              print(f'PASS: invalid price {value!r} rejected with 400; no DB insert', flush=True)
+
+          cases = [('6.99', 699, 200), ('4.99', 499, 0), ('3.99', 399, -100),
+                   ('0.30', 30, 20), ('', None, None), (None, None, None)]
+          for value, cents, difference in cases:
+              response = upload(value)
+              assert response.status_code == 202, response.text
+              scan_id = response.json()['scan_id']
+              record = scans.find_one({'_id': ObjectId(scan_id)})
+              assert record.get('in_store_price_cents') == cents
+              assert record['barcode_image'] == image
+              pending = requests.get(base + '/api/scans/' + scan_id, timeout=10)
+              assert pending.status_code == 200 and pending.json()['status'] == 'pending'
+              cheapest = 0.10 if cents == 30 else 4.99
+              # Controlled completed results isolate savings from fluctuating external prices.
+              scans.update_one({'_id': ObjectId(scan_id)}, {'$set': {
+                  'status': 'completed', 'barcode': 'fixture',
+                  'product': {'name': 'Controlled API test product'},
+                  'offers': [{'store': 'Fixture A', 'price': 8.99, 'link': 'https://example.com/a'},
+                             {'store': 'Fixture B', 'price': cheapest, 'link': 'https://example.com/b'}]}})
+              result = requests.get(base + '/api/scans/' + scan_id, timeout=10)
+              assert result.status_code == 200
+              data = result.json()
+              assert data['in_store_price_cents'] == cents
+              assert 'barcode_image' not in data
+              if cents is None:
+                  assert data['price_comparison'] is None
+              else:
+                  assert data['price_comparison'] == {
+                      'lowest_price_cents': round(cheapest * 100), 'difference_cents': difference}
+              print(f'PASS: price={value!r}, persisted cents={cents}, API comparison={data["price_comparison"]}', flush=True)
+              if cents == 699:
+                  scans.update_one({'_id': ObjectId(scan_id)}, {'$set': {'offers': []}})
+                  empty = requests.get(base + '/api/scans/' + scan_id, timeout=10).json()
+                  assert empty['price_comparison'] is None and empty['in_store_price_cents'] == 699
+                  print('PASS: no offers returns null comparison and preserves entered price', flush=True)
+
+          assert requests.post(base + '/scan', timeout=10).status_code == 400
+          assert requests.get(base + '/api/scans/bad-id', timeout=10).status_code == 400
+          assert requests.get(base + '/api/scans/' + str(ObjectId()), timeout=10).status_code == 404
+          print('PASS: missing image, malformed ID, and unknown ID return 400/400/404', flush=True)
+          mongo.close()
+          PY
+      - name: Start real barcode worker
+        run: |
+          docker compose up -d machine-learning-client
+          docker compose ps
+      - name: Verify worker processing and live public product lookup
+        run: |
+          python - <<'PY'
+          import io
+          import json
+          import os
+          import time
+          import barcode
+          from barcode.writer import ImageWriter
+          from PIL import Image
+          import requests
+
+          base = 'http://127.0.0.1:5001'
+          def scan(image):
+              response = requests.post(base + '/scan', data={'in_store_price': '6.99'},
+                  files={'barcode_image': ('test.png', image, 'image/png')}, timeout=10)
+              assert response.status_code == 202, response.text
+              scan_id = response.json()['scan_id']
+              for attempt in range(60):
+                  response = requests.get(base + '/api/scans/' + scan_id, timeout=10)
+                  assert response.status_code == 200, response.text
+                  result = response.json()
+                  if result['status'] in ('completed', 'failed'):
+                      return result
+                  time.sleep(2)
+              raise AssertionError('Worker did not finish within 120 seconds')
+
+          blank = io.BytesIO()
+          Image.new('RGB', (300, 150), 'white').save(blank, format='PNG')
+          failed = scan(blank.getvalue())
+          assert failed['status'] == 'failed' and 'barcode' in failed['error'].lower(), failed
+          print('PASS: real worker rejects image without barcode:', json.dumps(failed), flush=True)
+
+          picture = io.BytesIO()
+          barcode.get('ean13', '3017620422003', writer=ImageWriter()).write(picture)
+          result = scan(picture.getvalue())
+          print('LIVE PRODUCT LOOKUP RESULT:', json.dumps(result), flush=True)
+          assert result['status'] == 'completed', result
+          assert result['barcode'] == '3017620422003', result
+          assert result['product']['name'], result
+          assert result['in_store_price_cents'] == 699, result
+          assert isinstance(result['offers'], list), result
+          print('PASS: generated barcode -> HTTP upload -> Docker worker -> public product API -> MongoDB -> HTTP results', flush=True)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as report:
+              report.write('## Live Docker/API verification passed\n\n')
+              report.write('- Real Flask, MongoDB, and barcode worker containers.\n')
+              report.write('- Price validation, persistence, positive/zero/negative savings, cents precision, optional price, empty offers, and HTTP error codes passed.\n')
+              report.write('- Deterministic savings checks used explicitly seeded completed offers.\n')
+              report.write('- Real worker rejected a blank image and identified EAN-13 3017620422003 using public product APIs.\n')
+              report.write(f'- Live product: {result["product"]["name"]}; available offers: {len(result["offers"])}.\n')
+              report.write('- No SerpApi key was supplied; paid SerpApi retrieval was not verified.\n')
+          PY
+      - name: Container diagnostics
+        if: always()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=100
+      - name: Remove isolated test containers and data
+        if: always()
+        run: docker compose down -v
