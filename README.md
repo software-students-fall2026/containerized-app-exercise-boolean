@@ -1,8 +1,6 @@
 [![ML client tests](https://github.com/software-students-fall2026/containerized-app-exercise-boolean/actions/workflows/ml-client-tests.yml/badge.svg?branch=main)](https://github.com/software-students-fall2026/containerized-app-exercise-boolean/actions/workflows/ml-client-tests.yml)
 [![Web app tests](https://github.com/software-students-fall2026/containerized-app-exercise-boolean/actions/workflows/web-app-tests.yml/badge.svg?branch=main)](https://github.com/software-students-fall2026/containerized-app-exercise-boolean/actions/workflows/web-app-tests.yml)
 
-# Containerized App Exercise - Boolean
-
 # Grocery Barcode Price Comparison App
 
 This application helps grocery shoppers compare product prices by uploading a photo of a product barcode. The system processes the barcode image, identifies the product, retrieves available prices from online sources, and displays the results on a Flask dashboard.
@@ -14,14 +12,14 @@ The application uses three Docker containers: a Flask web application, a Python 
 - [Nihal Sundari](https://github.com/nisun05)
 - [Nishika Gorla](https://github.com/nishikagorla)
 - [Scott Kim](https://github.com/jk8308-jpg)
-- [Mosada](https://github.com/mosada2515)
+- [Miki Osada](https://github.com/mosada2515)
 - [Asritha Pannem](https://github.com/scanfasri)
 
 ## Requirements
 
-- Docker Desktop with Docker Compose
+- Docker with Docker Compose
 - Git
-- Python 3.14 and Pipenv
+- Python 3.14 and Pipenv (for running tests locally)
 
 ## Running the Application
 
@@ -32,7 +30,7 @@ The application uses three Docker containers: a Flask web application, a Python 
    cd containerized-app-exercise-boolean
    ```
 
-2. Start Docker Desktop.
+2. Start Docker Desktop on macOS or Windows, or Docker Engine on Linux.
 
 3. Build and start all three containers:
 
@@ -40,15 +38,13 @@ The application uses three Docker containers: a Flask web application, a Python 
    docker compose up --build
    ```
 
-4. Open the Flask dashboard in a browser:
+4. Open the [Flask dashboard](http://localhost:5001/dashboard) on the computer running Docker.
 
- http://localhost:5001/dashboard
+5. Choose a photo of the product barcode, optionally enter the price you see in the store, and click **Scan Barcode**.
 
-5. Upload a photo of a product barcode using the dashboard.
+The machine learning client processes the uploaded barcode image, retrieves product information and available store offers, and saves the results in MongoDB. The dashboard retrieves and displays these results. If you entered a price and online offers are available, the dashboard compares your price with the lowest online offer.
 
-The machine learning client processes the uploaded barcode image, retrieves product information and available store offers, and saves the results in MongoDB. The dashboard retrieves and displays these results.
-
-To stop the application, press Ctrl+C. To stop containers started in detached mode, run:
+Press `Ctrl+C` in the terminal where the app is running. To remove the stopped containers, run this command from the repository root. Your saved scans stay in the MongoDB volume.
 
 ```bash
 docker compose down
@@ -93,13 +89,16 @@ The hostname `mongodb` is used for communication between Docker containers. Appl
 
 ### Optional SerpApi Configuration
 
-The machine learning client can use SerpApi to retrieve additional online shopping offers. A SerpApi key is optional.
+The app runs with the default settings. If UPCitemdb has no usable store offers, the client can use SerpApi to look for offers.
 
-To enable it, create a `.env` file in the project root containing:
+To enable SerpApi, copy [.env.example](.env.example) to `.env` in the project root. Add or update the line below in `.env`, replacing the placeholder with your SerpApi key. Then run `docker compose up --build`.
 
 ```dotenv
-SERPAPI_KEY=your_serpapi_key_here (This is a placeholder.)
+SERPAPI_KEY=your_serpapi_key_here
 ```
+
+`.env` is ignored by Git. Keep the real key there.
+
 ## MongoDB Setup
 
 MongoDB is automatically started through Docker Compose.
@@ -114,7 +113,7 @@ Database records persist in the Docker volume between container restarts.
 
 The machine learning client and Flask web app have separate Python environments and test suites.
 
-To run the web app tests:
+From the repository root, run the web app tests:
 
 ```bash
 cd web-app
@@ -122,7 +121,7 @@ pipenv sync --dev
 pipenv run pytest tests/ -v
 ```
 
-To run the machine learning client tests, return to the project root and run:
+From `web-app`, switch to the machine learning client and run its tests.
 
 ```bash
 cd ../machine-learning-client
