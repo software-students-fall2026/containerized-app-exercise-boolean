@@ -131,5 +131,3 @@ pipenv run pytest tests/ -v
 ```
 
 Both Python subsystems use Black for formatting and Pylint for linting. GitHub Actions runs automated testing and code-quality checks.
-
-The professor requires at least 80% code coverage for each subsystem, measured using Coverage.py.
