@@ -85,12 +85,10 @@ def test_no_entered_price():
 
 def test_upload_and_read_price():
     """Persist the entered price and compute savings from the saved scan."""
-    client = app.test_client()
-    scan_id = ObjectId()
     with patch("dashboard.connect_database") as fake:
         collection = fake.return_value["scans"]
-        collection.insert_one.return_value.inserted_id = scan_id
-        response = client.post(
+        collection.insert_one.return_value.inserted_id = ObjectId()
+        response = app.test_client().post(
             "/scan",
             data={
                 "barcode_image": (io.BytesIO(b"photo"), "barcode.png"),
@@ -105,7 +103,7 @@ def test_upload_and_read_price():
             "status": "completed",
             "offers": [{"price": 4.99}],
         }
-        result = client.get(f"/api/scans/{scan_id}").json
+        result = app.test_client().get(f"/api/scans/{response.json['scan_id']}").json
         assert result["in_store_price_cents"] == 699
         assert result["price_comparison"]["difference_cents"] == 200
 
