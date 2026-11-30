@@ -125,7 +125,7 @@ pipenv run pytest tests/ -v
 To run the machine learning client tests, return to the project root and run:
 
 ```bash
-cd machine-learning-client
+cd ../machine-learning-client
 pipenv sync --dev
 pipenv run pytest tests/ -v
 ```
