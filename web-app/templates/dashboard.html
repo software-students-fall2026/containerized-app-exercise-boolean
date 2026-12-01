@@ -1,6 +1,6 @@
-
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -40,11 +40,13 @@
             box-shadow: 0 2px 8px #00000010;
         }
 
-        h1, h2 {
+        h1,
+        h2 {
             margin-top: 0;
         }
 
-        input, button {
+        input,
+        button {
             padding: 12px;
             font-size: 15px;
             margin-top: 10px;
@@ -84,29 +86,94 @@
             margin: 15px 0;
         }
 
+        /* Price comparison styles */
         .offer {
-            padding: 14px 0;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px 0;
             border-bottom: 1px solid #eee;
+        }
+
+        .offer .product-image {
+            width: 100px;
+            height: 100px;
+            object-fit: contain;
+            margin: 0;
+        }
+
+        .offer-details {
+            flex: 1;
+        }
+
+        .offer-store {
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .offer-price {
+            color: #2e7d32;
+            font-size: 24px;
+            font-weight: bold;
+            margin: 8px 0;
+        }
+
+        .offer-meta {
+            color: #777;
+            font-size: 13px;
+            margin: 5px 0;
         }
 
         .offer a {
             color: #2e7d32;
             text-decoration: none;
+            font-weight: bold;
         }
 
         .offer a:hover {
             text-decoration: underline;
         }
 
+        /* Savings summary styles */
+        .savings-panel {
+            background: #f4f7f5;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+        }
+
+        .savings-heading {
+            font-weight: bold;
+            margin-top: 0;
+        }
+
+        .savings-amount {
+            color: #2e7d32;
+            font-size: 24px;
+            font-weight: bold;
+            margin: 8px 0;
+        }
+
+        .savings-breakdown {
+            margin-top: 12px;
+        }
+
+        .savings-metric {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid #e5e5e5;
+        }
+
+        .savings-note {
+            color: #777;
+            font-size: 12px;
+            margin-top: 12px;
+        }
+
         .scan-item {
             padding: 12px 0;
             border-bottom: 1px solid #eee;
-        }
-
-        .offer-price {
-            color: #b42318;
-            font-size: 26px;
-            font-weight: bold;
         }
 
         @media (max-width: 600px) {
@@ -117,384 +184,519 @@
             .card {
                 padding: 18px;
             }
+
+            .offer .product-image {
+                width: 75px;
+                height: 75px;
+            }
         }
     </style>
 </head>
 
 <body>
 
-<main class="container">
+    <main class="container">
 
-    <!-- Page header -->
-    <header>
-        <h1>Grocery Price Finder</h1>
-        <p>
-            Find better grocery prices with barcode scanning.
-        </p>
-    </header>
+        <!-- Page header -->
+        <header>
+            <h1>Grocery Price Finder</h1>
+            <p>
+                Find better grocery prices with barcode scanning.
+            </p>
+        </header>
 
+        <!-- Barcode upload section -->
+        <section class="card">
 
-    <!-- Barcode upload section -->
-    <section class="card">
+            <h2>Scan a Product</h2>
 
-        <h2>Scan a Product</h2>
+            <p>
+                Upload a clear photo of your grocery product's barcode.
+            </p>
 
-        <p>
-            Upload a clear photo of your grocery product's barcode.
-        </p>
+            <form id="scan-form">
 
-        <form id="scan-form">
+                <input
+                    type="file"
+                    id="barcode-image"
+                    name="barcode_image"
+                    accept="image/*"
+                    capture="environment"
+                    required
+                >
 
-            <input
-                type="file"
-                id="barcode-image"
-                name="barcode_image"
-                accept="image/*"
-                capture="environment"
-                required
+                <br>
+
+                <label for="in-store-price">
+                    Your in-store price (USD, optional)
+                </label>
+
+                <input
+                    type="number"
+                    id="in-store-price"
+                    name="in_store_price"
+                    min="0.01"
+                    max="9999999.99"
+                    step="0.01"
+                    placeholder="6.99"
+                >
+
+                <br>
+
+                <button type="submit" id="scan-button">
+                    Scan Barcode
+                </button>
+
+            </form>
+
+            <p
+                id="message"
+                class="message"
+                role="status"
+                aria-live="polite"
             >
-
-            <br>
-
-            <label for="in-store-price">Your in-store price (USD, optional)</label>
-            <input type="number" id="in-store-price" name="in_store_price"
-                   min="0.01" max="9999999.99" step="0.01" placeholder="6.99">
-            <br>
-
-            <button type="submit" id="scan-button">
-                Scan Barcode
-            </button>
-
-        </form>
-
-        <p
-            id="message"
-            class="message"
-            role="status"
-            aria-live="polite"
-        >
-            Select an image to get started.
-        </p>
-
-    </section>
-
-
-    <!-- Product details section -->
-    <section class="card">
-
-        <h2>Product Details</h2>
-
-        <div id="product-details">
-            <p class="empty">
-                No product selected yet.
+                Select an image to get started.
             </p>
-        </div>
 
-    </section>
+        </section>
 
+        <!-- Product details section -->
+        <section class="card">
 
-    <!-- Price comparison section -->
-    <section class="card">
+            <h2>Product Details</h2>
 
-        <h2>Price Comparisons</h2>
-
-        <p id="savings-summary" role="status" aria-live="polite"></p>
-        <div id="price-comparisons">
-            <p class="empty">
-                Scan a product to see available prices.
-            </p>
-        </div>
-
-    </section>
-
-
-    <!-- Recent scans section -->
-    <section class="card">
-
-        <h2>Recent Scans</h2>
-
-        <div id="recent-scans">
-
-            {% if recent_scans %}
-                {% for scan in recent_scans %}
-
-                    <div class="scan-item">
-
-                        {% if scan.status == "completed" %}
-                            <strong>
-                                {{ (scan.get("product") or {}).get("name", "Unknown product") }}
-                            </strong>
-                        <p>Barcode: {{ scan.get("barcode", "Unknown") }}</p>
-
-                        {% elif scan.status == "failed" %}
-                            <strong>Scan failed</strong>
-                            <p>{{ scan.error }}</p>
-
-                        {% else %}
-                            <strong>Scan pending</strong>
-                        {% endif %}
-
-                    </div>
-
-                {% endfor %}
-
-            {% else %}
+            <div id="product-details">
                 <p class="empty">
-                    Your recently scanned products will appear here.
+                    No product selected yet.
                 </p>
-            {% endif %}
+            </div>
 
-        </div>
+        </section>
 
-    </section>
+        <!-- Price comparison section -->
+        <section class="card">
 
-</main>
+            <h2>Price Comparisons</h2>
+
+            <p
+                id="savings-summary"
+                role="status"
+                aria-live="polite"
+            ></p>
+
+            <div id="price-comparisons">
+                <p class="empty">
+                    Scan a product to see available prices.
+                </p>
+            </div>
+
+        </section>
+
+        <!-- Recent scans section -->
+        <section class="card">
+
+            <h2>Recent Scans</h2>
+
+            <div id="recent-scans">
+
+                {% if recent_scans %}
+                    {% for scan in recent_scans %}
+
+                        <div class="scan-item">
+
+                            {% if scan.status == "completed" %}
+
+                                <strong>
+                                    {{ (scan.get("product") or {}).get("name", "Unknown product") }}
+                                </strong>
+
+                                <p>
+                                    Barcode: {{ scan.get("barcode", "Unknown") }}
+                                </p>
+
+                            {% elif scan.status == "failed" %}
+
+                                <strong>Scan failed</strong>
+                                <p>{{ scan.error }}</p>
+
+                            {% else %}
+
+                                <strong>Scan pending</strong>
+
+                            {% endif %}
+
+                        </div>
+
+                    {% endfor %}
+
+                {% else %}
+
+                    <p class="empty">
+                        Your recently scanned products will appear here.
+                    </p>
+
+                {% endif %}
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <script>
+
+        // Get the elements we need from the page.
+        const form = document.getElementById("scan-form");
+        const fileInput = document.getElementById("barcode-image");
+        const scanButton = document.getElementById("scan-button");
+        const message = document.getElementById("message");
+
+        const productDetails = document.getElementById("product-details");
+        const priceComparisons = document.getElementById("price-comparisons");
 
 
-<script>
+        // Helper function to safely display text on the page.
+        function addTextElement(parent, tag, text) {
 
-    // Get the elements we need from the page.
-    const form = document.getElementById("scan-form");
-    const fileInput = document.getElementById("barcode-image");
-    const scanButton = document.getElementById("scan-button");
-    const message = document.getElementById("message");
+            const element = document.createElement(tag);
+            element.textContent = text;
 
-    const productDetails = document.getElementById("product-details");
-    const priceComparisons = document.getElementById("price-comparisons");
+            parent.appendChild(element);
 
-
-    // Helper function to safely display text on the page.
-    function addTextElement(parent, tag, text) {
-
-        const element = document.createElement(tag);
-        element.textContent = text;
-
-        parent.appendChild(element);
-
-        return element;
-    }
-
-
-    // Handle the barcode image upload.
-    form.addEventListener("submit", async function(event) {
-
-        event.preventDefault();
-
-        if (!fileInput.files.length) {
-            message.textContent = "Please select an image first.";
-            return;
+            return element;
         }
 
-        const formData = new FormData();
 
-        formData.append("barcode_image", fileInput.files[0]);
+        // Handle the barcode image upload.
+        form.addEventListener("submit", async function (event) {
 
-        formData.append("in_store_price", document.getElementById("in-store-price").value);
-        productDetails.replaceChildren();
-        priceComparisons.replaceChildren();
-        document.getElementById("savings-summary").textContent = "";
+            event.preventDefault();
 
-        scanButton.disabled = true;
-        message.textContent = "Uploading barcode image...";
-
-        try {
-
-            // Send the image to the Flask upload endpoint.
-            const response = await fetch("/scan", {
-                method: "POST",
-                body: formData
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.error || "Image upload failed.");
+            if (!fileInput.files.length) {
+                message.textContent = "Please select an image first.";
+                return;
             }
 
-            message.textContent = "Image uploaded! Processing barcode...";
+            const formData = new FormData();
 
-            // Wait for the barcode worker to finish.
-            await checkScanStatus(data.scan_id);
+            formData.append("barcode_image", fileInput.files[0]);
 
-        } catch (error) {
+            formData.append(
+                "in_store_price",
+                document.getElementById("in-store-price").value
+            );
 
-            message.textContent = error.message;
+            productDetails.replaceChildren();
+            priceComparisons.replaceChildren();
+            document.getElementById("savings-summary").textContent = "";
 
-        } finally {
+            scanButton.disabled = true;
+            message.textContent = "Uploading barcode image...";
 
-            scanButton.disabled = false;
+            try {
+
+                // Send the image to the Flask upload endpoint.
+                const response = await fetch("/scan", {
+                    method: "POST",
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || "Image upload failed.");
+                }
+
+                message.textContent = "Image uploaded! Processing barcode...";
+
+                // Wait for the barcode worker to finish.
+                await checkScanStatus(data.scan_id);
+
+            } catch (error) {
+
+                message.textContent = error.message;
+
+            } finally {
+
+                scanButton.disabled = false;
+
+            }
+
+        });
+
+
+        // Check the scan status until processing is complete.
+        async function checkScanStatus(scanId) {
+
+            for (let attempt = 0; attempt < 60; attempt++) {
+
+                // Wait two seconds before checking again.
+                await new Promise(resolve => setTimeout(resolve, 2000));
+
+                const response = await fetch(`/api/scans/${scanId}`);
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || "Could not retrieve scan.");
+                }
+
+                if (data.status === "completed") {
+
+                    message.textContent = "Product found successfully!";
+
+                    displayProduct(data);
+
+                    return;
+
+                }
+
+                if (data.status === "failed") {
+
+                    throw new Error(data.error || "Barcode scanning failed.");
+
+                }
+
+                message.textContent = "Processing barcode... Please wait.";
+
+            }
+
+            throw new Error("Scanning timed out. Please try again.");
 
         }
 
-    });
 
+        // Display the price comparison summary.
+        function displaySavings(data) {
 
-    // Check the scan status until processing is complete.
-    async function checkScanStatus(scanId) {
+            const summary = document.getElementById("savings-summary");
+            summary.replaceChildren();
 
-        for (let attempt = 0; attempt < 60; attempt++) {
+            if (data.in_store_price_cents == null) return;
 
-            // Wait two seconds before checking again.
-            await new Promise(resolve => setTimeout(resolve, 2000));
+            const money = cents => new Intl.NumberFormat("en-US", {
+                style: "currency",
+                currency: "USD"
+            }).format(cents / 100);
 
-            const response = await fetch(`/api/scans/${scanId}`);
-            const data = await response.json();
+            const comparison = data.price_comparison;
 
-            if (!response.ok) {
-                throw new Error(data.error || "Could not retrieve scan.");
-            }
+            const panel = document.createElement("div");
+            panel.className = "savings-panel";
 
-            if (data.status === "completed") {
+            const heading = addTextElement(
+                panel,
+                "p",
+                "Price Comparison"
+            );
 
-                message.textContent = "Product found successfully!";
+            heading.className = "savings-heading";
 
-                displayProduct(data);
+            if (!comparison) {
 
+                addTextElement(
+                    panel,
+                    "p",
+                    `Your in-store price: ${money(data.in_store_price_cents)}. No online prices available to compare.`
+                );
+
+                summary.appendChild(panel);
                 return;
 
             }
 
-            if (data.status === "failed") {
+            const difference = comparison.difference_cents;
 
-                throw new Error(data.error || "Barcode scanning failed.");
+            let result;
+
+            if (difference > 0) {
+
+                result = `${money(difference)} potential savings`;
+
+            } else if (difference < 0) {
+
+                result = `Your in-store price is ${money(-difference)} cheaper`;
+
+            } else {
+
+                result = "Both prices are the same";
 
             }
 
-            message.textContent = "Processing barcode... Please wait.";
+            const amount = addTextElement(
+                panel,
+                "p",
+                result
+            );
 
-        }
+            amount.className = "savings-amount";
 
-        throw new Error("Scanning timed out. Please try again.");
+            const breakdown = document.createElement("div");
+            breakdown.className = "savings-breakdown";
 
-    }
+            [
+                [
+                    "Your in-store price",
+                    money(data.in_store_price_cents)
+                ],
+                [
+                    "Lowest online price",
+                    money(comparison.lowest_price_cents)
+                ]
+            ].forEach(([label, value]) => {
 
+                const metric = document.createElement("div");
+                metric.className = "savings-metric";
 
-    // Compare only listed item prices; shipping and taxes may change the total.
-    function displaySavings(data) {
-        const summary = document.getElementById("savings-summary");
-        summary.textContent = "";
-        if (data.in_store_price_cents == null) return;
+                addTextElement(metric, "span", label);
+                addTextElement(metric, "strong", value);
 
-        const money = cents => new Intl.NumberFormat("en-US", {
-            style: "currency", currency: "USD"
-        }).format(cents / 100);
-        const entered = `Your in-store price: ${money(data.in_store_price_cents)}. `;
-        const comparison = data.price_comparison;
-        if (!comparison) {
-            summary.textContent = entered + "No available prices to compare.";
-            return;
-        }
-        const difference = comparison.difference_cents;
-        let result;
-        if (difference > 0) {
-            result = `${money(difference)} less than your in-store price.`;
-        } else if (difference < 0) {
-            result = `Your in-store price is ${money(-difference)} lower.`;
-        } else {
-            result = "Your in-store price matches the lowest listed price.";
-        }
-        summary.textContent = entered +
-            `Lowest listed price: ${money(comparison.lowest_price_cents)}. ` +
-            result + " Listed prices exclude shipping and taxes; check the store for current pricing.";
-    }
-
-    // Display the product information.
-    function displayProduct(data) {
-
-        const product = data.product;
-        displaySavings(data);
-
-        productDetails.replaceChildren();
-
-        addTextElement(productDetails, "h3", product.name);
-
-        addTextElement(
-            productDetails,
-            "p",
-            `Brand: ${product.brand || "Unknown"}`
-        );
-
-        addTextElement(
-            productDetails,
-            "p",
-            `Barcode: ${data.barcode}`
-        );
-
-        // Display the product image if one is available.
-        if (product.image_url) {
-
-            const image = document.createElement("img");
-
-            image.src = product.image_url;
-            image.alt = product.name;
-            image.className = "product-image";
-
-            productDetails.appendChild(image);
-
-        }
-
-        // Display the available store offers.
-        priceComparisons.replaceChildren();
-
-        if (data.offers && data.offers.length > 0) {
-
-            data.offers.forEach(function(offer) {
-
-                const item = document.createElement("div");
-                item.className = "offer";
-
-                addTextElement(item, "strong", offer.store);
-
-                if (product.image_url) {
-                    const image = document.createElement("img");
-                     image.src = product.image_url;
-                     image.alt = product.name;
-                     image.className = "product-image";
-                     item.appendChild(image);
-                    }
-
-                const price = addTextElement(
-                    item,
-                    "p",
-                    `$${Number(offer.price).toFixed(2)}`
-                );
-                price.className = "offer-price";
-
-                if (offer.updated_t) {
-                    const updated = new Date(offer.updated_t * 1000);
-                     addTextElement(
-                        item,
-                        "p",
-                        `Listing updated: ${updated.toLocaleDateString()}`
-                    );
-                }
-
-                const link = document.createElement("a");
-
-                link.href = offer.link;
-                link.target = "_blank";
-                link.rel = "noopener noreferrer";
-                link.textContent = "Check current price";
-
-                item.appendChild(link);
-
-                priceComparisons.appendChild(item);
+                breakdown.appendChild(metric);
 
             });
 
-        } else {
+            panel.appendChild(breakdown);
 
-            addTextElement(
-                priceComparisons,
+            const note = addTextElement(
+                panel,
                 "p",
-                data.offers_error || "No recent online prices were found for this product."
+                "Prices may change. Shipping and taxes are not included."
             );
+
+            note.className = "savings-note";
+
+            summary.appendChild(panel);
 
         }
 
-    }
 
-</script>
+        // Display the product information.
+        function displayProduct(data) {
+
+            const product = data.product;
+
+            displaySavings(data);
+
+            productDetails.replaceChildren();
+
+            addTextElement(
+                productDetails,
+                "h3",
+                product.name
+            );
+
+            addTextElement(
+                productDetails,
+                "p",
+                `Brand: ${product.brand || "Unknown"}`
+            );
+
+            addTextElement(
+                productDetails,
+                "p",
+                `Barcode: ${data.barcode}`
+            );
+
+            // Display the product image if one is available.
+            if (product.image_url) {
+
+                const image = document.createElement("img");
+
+                image.src = product.image_url;
+                image.alt = product.name;
+                image.className = "product-image";
+
+                productDetails.appendChild(image);
+
+            }
+
+
+            // Display the available store offers.
+            priceComparisons.replaceChildren();
+
+            if (data.offers && data.offers.length > 0) {
+
+                data.offers.forEach(function (offer) {
+
+                    const item = document.createElement("div");
+                    item.className = "offer";
+
+                    // Display the product image.
+                    if (product.image_url) {
+
+                        const image = document.createElement("img");
+
+                        image.src = product.image_url;
+                        image.alt = product.name;
+                        image.className = "product-image";
+
+                        item.appendChild(image);
+
+                    }
+
+                    const details = document.createElement("div");
+                    details.className = "offer-details";
+
+                    // Display the retailer name.
+                    const store = addTextElement(
+                        details,
+                        "strong",
+                        offer.store || "Retailer"
+                    );
+
+                    store.className = "offer-store";
+
+                    // Display the retailer price.
+                    const price = addTextElement(
+                        details,
+                        "p",
+                        `$${Number(offer.price).toFixed(2)}`
+                    );
+
+                    price.className = "offer-price";
+
+                    // Display the listing update date.
+                    if (offer.updated_t) {
+
+                        const updated = new Date(offer.updated_t * 1000);
+
+                        addTextElement(
+                            details,
+                            "p",
+                            `Updated: ${updated.toLocaleDateString()}`
+                        );
+
+                    }
+
+                    // Link to the retailer's product page.
+                    const link = document.createElement("a");
+
+                    link.href = offer.link;
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+                    link.textContent = `View at ${offer.store || "retailer"} ↗`;
+
+                    details.appendChild(link);
+
+                    item.appendChild(details);
+
+                    priceComparisons.appendChild(item);
+
+                });
+
+            } else {
+
+                addTextElement(
+                    priceComparisons,
+                    "p",
+                    data.offers_error || "No recent online prices were found for this product."
+                );
+
+            }
+
+        }
+
+    </script>
 
 </body>
+
 </html>
