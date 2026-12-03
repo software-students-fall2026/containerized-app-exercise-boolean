@@ -19,10 +19,10 @@ def dashboard():
         database = connect_database()
         scans_collection = database["scans"]
 
-        # Get the five most recent scans.
+        # Show only completed scans in the product history.
         recent_scans = list(
             scans_collection.find(
-                {},
+                {"status": "completed"},
                 {"barcode_image": 0},
             )
             .sort("_id", -1)
