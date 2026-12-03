@@ -42,7 +42,7 @@ The application uses three Docker containers: a Flask web application, a Python 
 
 4. Open the [Flask dashboard](http://localhost:5001/dashboard) on the computer running Docker.
 
-5. Take a clear photo of a product barcode with a camera and upload it to the dashboard. Optionally enter the price you see in the store, then click on Scan Barcode.
+5. Take a clear photo of the product’s barcode and upload it as a JPEG or PNG. You can also enter the in-store price. Click Scan Barcode to see the results.
 
 The machine learning client processes the uploaded barcode image, retrieves product information and available store offers, and saves the results in MongoDB. The dashboard retrieves and displays these results. If you entered a price and online offers are available, the dashboard compares your price with the lowest online offer.
 
