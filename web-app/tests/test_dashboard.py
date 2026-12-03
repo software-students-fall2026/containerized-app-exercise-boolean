@@ -160,35 +160,30 @@ def test_scan_not_found(client):
     assert response.status_code == 404
 
 
-def test_dashboard_shows_pending_scan(client):
-    """Display pending scans in the recent scans section."""
+def test_dashboard_excludes_pending_scans(client):
+    """Query completed scans rather than pending ones."""
     with patch("dashboard.connect_database") as fake:
         fake.return_value[
             "scans"
-        ].find.return_value.sort.return_value.limit.return_value = [
-            {"status": "pending"}
-        ]
+        ].find.return_value.sort.return_value.limit.return_value = []
 
         response = client.get("/dashboard")
 
     assert response.status_code == 200
-    assert b"Scan pending" in response.data
+    assert b"No completed scans yet" in response.data
 
 
-def test_dashboard_shows_failed_scan(client):
-    """Display failed scans and their error messages."""
+def test_dashboard_excludes_failed_scans(client):
+    """Query completed scans rather than failed ones."""
     with patch("dashboard.connect_database") as fake:
         fake.return_value[
             "scans"
-        ].find.return_value.sort.return_value.limit.return_value = [
-            {"status": "failed", "error": "Barcode not found"}
-        ]
+        ].find.return_value.sort.return_value.limit.return_value = []
 
         response = client.get("/dashboard")
 
     assert response.status_code == 200
-    assert b"Scan failed" in response.data
-    assert b"Barcode not found" in response.data
+    assert b"No completed scans yet" in response.data
 
 
 def test_dashboard_shows_empty_recent_scans(client):
@@ -201,4 +196,60 @@ def test_dashboard_shows_empty_recent_scans(client):
         response = client.get("/dashboard")
 
     assert response.status_code == 200
-    assert b"Your recently scanned products will appear here." in response.data
+    assert b"No completed scans yet. Scan a product to get started." in response.data
+
+
+def test_recent_scans_query_only_completed(client):
+    """Only completed scans are requested from MongoDB."""
+    with patch("dashboard.connect_database") as fake:
+        collection = fake.return_value["scans"]
+        collection.find.return_value.sort.return_value.limit.return_value = []
+        response = client.get("/dashboard")
+
+    assert response.status_code == 200
+    collection.find.assert_called_once_with(
+        {"status": "completed"}, {"barcode_image": 0}
+    )
+    collection.find.return_value.sort.assert_called_once_with("_id", -1)
+    collection.find.return_value.sort.return_value.limit.assert_called_once_with(5)
+
+
+def test_recent_scan_card_with_image(client):
+    """Completed scans show product details and a product image."""
+    with patch("dashboard.connect_database") as fake:
+        fake.return_value[
+            "scans"
+        ].find.return_value.sort.return_value.limit.return_value = [
+            {
+                "status": "completed",
+                "barcode": "123456789",
+                "product": {
+                    "name": "Oat Milk",
+                    "brand": "Example Brand",
+                    "image_url": "https://example.com/oat-milk.jpg",
+                },
+            }
+        ]
+        response = client.get("/dashboard")
+
+    assert response.status_code == 200
+    assert b"Oat Milk" in response.data
+    assert b"Example Brand" in response.data
+    assert b"123456789" in response.data
+    assert b"https://example.com/oat-milk.jpg" in response.data
+    assert b"recent-scans-grid" in response.data
+
+
+def test_recent_scan_without_image(client):
+    """Scans without an image show a readable placeholder."""
+    with patch("dashboard.connect_database") as fake:
+        fake.return_value[
+            "scans"
+        ].find.return_value.sort.return_value.limit.return_value = [
+            {"status": "completed", "barcode": "123", "product": {"name": "Milk"}}
+        ]
+        response = client.get("/dashboard")
+
+    assert response.status_code == 200
+    assert b"Milk" in response.data
+    assert b"No image available" in response.data

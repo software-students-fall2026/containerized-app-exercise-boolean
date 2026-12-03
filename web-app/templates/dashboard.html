@@ -171,9 +171,49 @@
             margin-top: 12px;
         }
 
+        .recent-scans-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 16px;
+        }
+
         .scan-item {
-            padding: 12px 0;
-            border-bottom: 1px solid #eee;
+            border: 1px solid #e3e9e4;
+            border-radius: 10px;
+            padding: 16px;
+            background: #fbfdfb;
+            min-width: 0;
+        }
+
+        .scan-image {
+            width: 100%;
+            height: 130px;
+            object-fit: contain;
+            background: white;
+            border-radius: 8px;
+            margin-bottom: 12px;
+        }
+
+        .scan-image-placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #edf3ee;
+            color: #55715a;
+            font-size: 14px;
+        }
+
+        .scan-item h3 {
+            font-size: 17px;
+            margin: 0 0 8px;
+            overflow-wrap: anywhere;
+        }
+
+        .scan-item p {
+            color: #5c6b60;
+            font-size: 14px;
+            margin: 5px 0;
+            overflow-wrap: anywhere;
         }
 
         @media (max-width: 600px) {
@@ -294,51 +334,36 @@
 
         <!-- Recent scans section -->
         <section class="card">
-
             <h2>Recent Scans</h2>
+            <p class="empty">Your five most recently identified products.</p>
 
             <div id="recent-scans">
-
                 {% if recent_scans %}
-                    {% for scan in recent_scans %}
-
-                        <div class="scan-item">
-
-                            {% if scan.status == "completed" %}
-
-                                <strong>
-                                    {{ (scan.get("product") or {}).get("name", "Unknown product") }}
-                                </strong>
-
-                                <p>
-                                    Barcode: {{ scan.get("barcode", "Unknown") }}
-                                </p>
-
-                            {% elif scan.status == "failed" %}
-
-                                <strong>Scan failed</strong>
-                                <p>{{ scan.error }}</p>
-
-                            {% else %}
-
-                                <strong>Scan pending</strong>
-
-                            {% endif %}
-
-                        </div>
-
-                    {% endfor %}
-
+                    <div class="recent-scans-grid">
+                        {% for scan in recent_scans %}
+                            {% set product = scan.get("product") or {} %}
+                            <article class="scan-item">
+                                {% if product.get("image_url") %}
+                                    <img class="scan-image"
+                                         src="{{ product.get('image_url') }}"
+                                         alt="{{ product.get('name') or 'Scanned product' }}"
+                                         loading="lazy">
+                                {% else %}
+                                    <div class="scan-image scan-image-placeholder"
+                                         aria-label="No product image available">
+                                        No image available
+                                    </div>
+                                {% endif %}
+                                <h3>{{ product.get("name") or "Unknown product" }}</h3>
+                                <p>Brand: {{ product.get("brand") or "Unknown" }}</p>
+                                <p>Barcode: {{ scan.get("barcode") or "Unknown" }}</p>
+                            </article>
+                        {% endfor %}
+                    </div>
                 {% else %}
-
-                    <p class="empty">
-                        Your recently scanned products will appear here.
-                    </p>
-
+                    <p class="empty">No completed scans yet. Scan a product to get started.</p>
                 {% endif %}
-
             </div>
-
         </section>
 
     </main>
